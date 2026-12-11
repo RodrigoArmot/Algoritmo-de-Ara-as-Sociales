@@ -1,0 +1,11 @@
+clave,valor
+etapas,1
+V,1000.0
+Emax,2.5
+k,69
+gamma,0.65
+Kref,0.0
+restriccion_dosis_minima,0
+restriccion_conductividad,0
+restriccion_cardinalidad,0
+normalizar_costo,0
