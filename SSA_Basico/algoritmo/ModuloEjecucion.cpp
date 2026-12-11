@@ -1,5 +1,6 @@
 #include "ModuloEjecucion.h"
 
+#include <algorithm>
 #include <fstream>
 #include <iomanip>
 #include <stdexcept>
@@ -60,4 +61,47 @@ std::vector<ResultadoSSA> ModuloEjecucion::ejecutar(const Instancia& I, const Co
                << ',' << r.iteraciones << ',' << r.evaluaciones << '\n';
     }
     return resultados;
+}
+
+void ModuloEjecucion::escribirFormulacion(const Instancia& I, const std::vector<ResultadoSSA>& resultados,
+                                          const std::string& rutaFormulacion, std::FILE* pantalla) {
+    std::ofstream salida(rutaFormulacion);
+    if (!salida) throw std::runtime_error("No se pudo crear " + rutaFormulacion);
+    salida << std::setprecision(17);
+    salida << "repeticion,fertilizante,etapa,dosis_g\n";
+    for (std::size_t i = 0; i < resultados.size(); ++i) {
+        const Solucion& x = resultados[i].mejor;
+        for (int f = 0; f < I.F; ++f)
+            for (int s = 0; s < I.S; ++s)
+                if (x.dosis(f, s) > 0.0)
+                    salida << i + 1 << ',' << I.fertilizantes[f].nombre << ',' << s + 1 << ',' << x.dosis(f, s) << '\n';
+    }
+
+    if (!pantalla || resultados.empty()) return;
+    std::size_t mejor = 0;
+    for (std::size_t i = 1; i < resultados.size(); ++i)
+        if (resultados[i].mejor.Z < resultados[mejor].mejor.Z) mejor = i;
+    const Solucion& x = resultados[mejor].mejor;
+    int ancho = 12;
+    for (int f = 0; f < I.F; ++f)
+        if (x.seleccionado(f)) ancho = std::max(ancho, static_cast<int>(I.fertilizantes[f].nombre.size()));
+
+    std::fprintf(pantalla, "\nMejor formulacion: repeticion %zu, Z = %.6f, D = %.4f, costo = %.4f USD, %d fertilizantes\n",
+                 mejor + 1, x.Z, x.D, x.costo, x.numSeleccionados());
+    std::fprintf(pantalla, "Dosis en gramos para el tanque de %.0f L\n", I.V);
+    std::fprintf(pantalla, "%-*s", ancho, "fertilizante");
+    for (int s = 0; s < I.S; ++s) std::fprintf(pantalla, "     etapa %d", s + 1);
+    std::fprintf(pantalla, "\n");
+    for (int f = 0; f < I.F; ++f) {
+        if (!x.seleccionado(f)) continue;
+        std::fprintf(pantalla, "%-*s", ancho, I.fertilizantes[f].nombre.c_str());
+        for (int s = 0; s < I.S; ++s) {
+            if (x.dosis(f, s) > 0.0)
+                std::fprintf(pantalla, " %11.2f", x.dosis(f, s));
+            else
+                std::fprintf(pantalla, " %11s", "-");
+        }
+        std::fprintf(pantalla, "\n");
+    }
+    std::fprintf(pantalla, "Formulacion de cada repeticion en %s\n", rutaFormulacion.c_str());
 }

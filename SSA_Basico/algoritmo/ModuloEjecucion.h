@@ -22,4 +22,7 @@ public:
 
     static std::vector<ResultadoSSA> ejecutar(const Instancia& instancia, const ConfiguracionEjecucion& configuracion,
                                               const std::string& rutaSalida, std::FILE* pantalla);
+
+    static void escribirFormulacion(const Instancia& instancia, const std::vector<ResultadoSSA>& resultados,
+                                    const std::string& rutaFormulacion, std::FILE* pantalla);
 };

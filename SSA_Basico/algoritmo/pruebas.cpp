@@ -597,8 +597,8 @@ TEST(Aleatorio, SecuenciasReproduciblesYEnSusIntervalos) {
 TEST(ModuloEjecucion, LeeLosParametrosDelAlgoritmo) {
     const ConfiguracionEjecucion c = ModuloEjecucion::leerConfiguracion(DATOS + "/parametros_ssa.csv");
     EXPECT_EQ(c.parametros.poblacion, 30);
-    EXPECT_DOUBLE_EQ(c.parametros.ra, 1.0);
-    EXPECT_DOUBLE_EQ(c.parametros.pc, 0.7);
+    EXPECT_DOUBLE_EQ(c.parametros.ra, 5.0);
+    EXPECT_DOUBLE_EQ(c.parametros.pc, 0.01);
     EXPECT_DOUBLE_EQ(c.parametros.pm, 0.1);
     EXPECT_EQ(c.parametros.iteraciones, 1000);
     EXPECT_EQ(c.repeticiones, 30);
@@ -675,6 +675,51 @@ TEST(ModuloEjecucion, MuestraLaTablaPorPantallaYRechazaUnaSalidaInvalida) {
     fs::remove(salida);
     const fs::path invalida = fs::temp_directory_path() / "ssa_basico_no_existe" / "salida.csv";
     EXPECT_THROW(ModuloEjecucion::ejecutar(I, c, invalida.string(), nullptr), std::runtime_error);
+}
+
+TEST(ModuloEjecucion, EscribeLaFormulacionDeCadaRepeticion) {
+    const Instancia& I = completa();
+    ConfiguracionEjecucion c;
+    c.parametros.poblacion = 5;
+    c.parametros.iteraciones = 5;
+    c.repeticiones = 2;
+    const fs::path salida = fs::temp_directory_path() / "ssa_basico_salida3.csv";
+    const fs::path formulacion = fs::temp_directory_path() / "ssa_basico_formulacion.csv";
+    const fs::path pantalla = fs::temp_directory_path() / "ssa_basico_pantalla2.txt";
+    const std::vector<ResultadoSSA> resultados = ModuloEjecucion::ejecutar(I, c, salida.string(), nullptr);
+    std::FILE* archivo = std::fopen(pantalla.string().c_str(), "w");
+    ASSERT_NE(archivo, nullptr);
+    ModuloEjecucion::escribirFormulacion(I, resultados, formulacion.string(), archivo);
+    std::fclose(archivo);
+
+    std::ifstream lectura(formulacion);
+    std::string linea;
+    std::getline(lectura, linea);
+    EXPECT_EQ(linea, "repeticion,fertilizante,etapa,dosis_g");
+    std::vector<Solucion> leidas(resultados.size(), Solucion(I));
+    while (std::getline(lectura, linea)) {
+        std::vector<std::string> campos;
+        std::stringstream ss(linea);
+        for (std::string campo; std::getline(ss, campo, ',');) campos.push_back(campo);
+        ASSERT_EQ(campos.size(), 4u);
+        int f = 0;
+        while (f < I.F && I.fertilizantes[f].nombre != campos[1]) ++f;
+        ASSERT_LT(f, I.F) << campos[1];
+        leidas[std::stoul(campos[0]) - 1].dosis(f, std::stoi(campos[2]) - 1) = std::strtod(campos[3].c_str(), nullptr);
+    }
+    lectura.close();
+    for (std::size_t i = 0; i < resultados.size(); ++i) EXPECT_EQ(leidas[i].q, resultados[i].mejor.q);
+
+    std::ifstream texto(pantalla);
+    std::getline(texto, linea);
+    std::getline(texto, linea);
+    EXPECT_EQ(linea.rfind("Mejor formulacion: repeticion", 0), 0u);
+    texto.close();
+    fs::remove(salida);
+    fs::remove(formulacion);
+    fs::remove(pantalla);
+    const fs::path invalida = fs::temp_directory_path() / "ssa_basico_no_existe" / "formulacion.csv";
+    EXPECT_THROW(ModuloEjecucion::escribirFormulacion(I, resultados, invalida.string(), nullptr), std::runtime_error);
 }
 
 // TEST Programa (integración)

@@ -54,13 +54,16 @@ Si no se indica el tipo de compilación, se usa Release.
 ### 4.1 Orden
 
 ```
-ssa_basico <carpeta de la instancia> <parametros_ssa.csv> <salida.csv>
+ssa_basico <carpeta de la instancia> <parametros_ssa.csv> <salida.csv> [formulacion.csv]
 ```
+
+El cuarto argumento es opcional: si se da, el programa muestra además la mejor formulación de todas las repeticiones (fertilizantes y dosis por etapa) y guarda en ese archivo la formulación de cada repetición.
 
 Ejemplo, desde la carpeta `SSA_Basico`:
 
 ```
 build/ssa_basico datos/completa datos/parametros_ssa.csv resultados.csv
+build/ssa_basico datos/completa datos/parametros_ssa.csv resultados.csv formulacion.csv
 ```
 
 ### 4.2 En CLion
@@ -75,12 +78,25 @@ build/ssa_basico datos/completa datos/parametros_ssa.csv resultados.csv
 Una línea con la instancia y los parámetros, y una fila por repetición:
 
 ```
-completa: 54 fertilizantes x 3 etapas, gamma = 0.50; poblacion 30, ra 1, pc 0.7, pm 0.1; 30 ejecuciones
+completa: 54 fertilizantes x 3 etapas, gamma = 0.50; poblacion 30, ra 5, pc 0.01, pm 0.1; 30 ejecuciones
  rep      Z mejor          D      costo          K    y     iter      evals
-   1     3.808422     6.4700    15.4347     1.1468   16     1000      30000
-   2     3.632422     5.5668    22.8541     1.6981   16     1000      30000
+   1     4.822227     8.7691    11.7809     0.8753   16     1000      30000
+   2     3.762383     5.7589    23.7673     1.7659   16     1000      30000
  ...
 ```
+
+Con el cuarto argumento, al final muestra la mejor formulación:
+
+```
+Mejor formulacion: repeticion 9, Z = 3.033126, D = 4.9226, costo = 15.3920 USD, 16 fertilizantes
+Dosis en gramos para el tanque de 1000 L
+fertilizante                  etapa 1     etapa 2     etapa 3
+Calciumnitrate                  51.49      477.93      323.53
+Diammoniumphosphate             98.88       29.64       73.66
+ ...
+```
+
+Un guion indica que el fertilizante no se usa en esa etapa.
 
 Treinta repeticiones con los parámetros por defecto tardan unos segundos en Release.
 
@@ -100,6 +116,15 @@ Una fila por repetición, con 17 cifras significativas para que cada valor pueda
 | `iteraciones` | iteraciones realizadas |
 | `evaluaciones` | evaluaciones de la función objetivo (población × iteraciones) |
 
+Con el cuarto argumento se escribe además `formulacion.csv`, con una fila por fertilizante y etapa con dosis mayor que cero en la mejor solución de cada repetición:
+
+| Columna | Significado |
+|---|---|
+| `repeticion` | número de la repetición, como en el archivo de salida |
+| `fertilizante` | nombre del fertilizante en `fertilizantes.csv` |
+| `etapa` | etapa, desde 1 |
+| `dosis_g` | dosis en gramos para el tanque de V litros |
+
 ## 6. Archivos de datos
 
 Todos son CSV con coma como separador, punto como separador decimal y encabezado en la primera fila.
@@ -111,8 +136,8 @@ Todos son CSV con coma como separador, punto como separador decimal y encabezado
 | Clave | Valor actual | Significado |
 |---|---|---|
 | `poblacion` | 30 | número de arañas |
-| `ra` | 1.0 | tasa de atenuación |
-| `pc` | 0.7 | probabilidad de cambio de máscara (Yu y Li, 2015a): la máscara se regenera con probabilidad 1 − pc^c, donde c es el número de iteraciones sin cambio de la vibración objetivo |
+| `ra` | 5.0 | tasa de atenuación |
+| `pc` | 0.01 | probabilidad de cambio de máscara (Yu y Li, 2015a): la máscara se regenera con probabilidad 1 − pc^c, donde c es el número de iteraciones sin cambio de la vibración objetivo |
 | `pm` | 0.1 | tasa de máscara |
 | `iteraciones` | 1000 | criterio de parada |
 | `repeticiones` | 30 | ejecuciones independientes |
@@ -144,7 +169,7 @@ La semilla de cada repetición se calcula a partir del nombre de la carpeta de l
 
 ## 8. Pruebas
 
-Son 36 pruebas de Google Test. Las de las clases del algoritmo son unitarias (R5); las del módulo de ejecución y del programa, unitarias y de integración (R6). En conjunto ejecutan todas las funciones y todas las líneas del código de `algoritmo/`, y todas sus ramas salvo tres que no pueden darse (el control de `Aleatorio::entero`, el desempate por índice cuando el índice es menor y la captura de una excepción ajena a `std::exception` en `main`).
+Son 37 pruebas de Google Test. Las de las clases del algoritmo son unitarias (R5); las del módulo de ejecución y del programa, unitarias y de integración (R6). En conjunto ejecutan todas las funciones y todas las líneas del código de `algoritmo/`, y todas sus ramas salvo tres que no pueden darse (el control de `Aleatorio::entero`, el desempate por índice cuando el índice es menor y la captura de una excepción ajena a `std::exception` en `main`).
 
 En CLion, elegir la configuración **All CTest** (o `pruebas`) y pulsar *Run*; la ventana de resultados marca cada prueba en verde o en rojo. Desde una terminal:
 
@@ -161,7 +186,7 @@ ctest --test-dir build
 | AlgoritmoSSA | 5 | la posición inicial tiene k fertilizantes (o todos, si hay menos) con dosis entre ε y β; rechazo de parámetros no positivos; distancia y promedio de las desviaciones; la misma semilla repite la ejecución, otra semilla da otra, y la mejor solución es admisible |
 | Arana | 7 | adopta la vibración más intensa y descarta la de su objetivo; intensidad recibida según la distancia; la máscara no cambia con el contador en cero y se regenera cuando crece; la reflexión devuelve la dosis al intervalo, también en los casos límite; la caminata queda entre cero y la cota de búsqueda |
 | Aleatorio | 1 | la misma semilla repite la secuencia; reales, enteros y muestras en su intervalo; semilla de cada repetición; valor de control de `mt19937_64` que fija la norma de C++; uniformidad de `entero` y `uniforme` con la prueba chi-cuadrado (α = 0,05) |
-| ModuloEjecucion | 4 | lee los parámetros del algoritmo y rechaza los inválidos; escribe una fila admisible por repetición, que se repite por separado con la semilla que guarda; tabla por pantalla y rechazo de una salida que no se puede crear |
+| ModuloEjecucion | 5 | lee los parámetros del algoritmo y rechaza los inválidos; escribe una fila admisible por repetición, que se repite por separado con la semilla que guarda; tabla por pantalla y rechazo de una salida que no se puede crear; formulación de cada repetición igual a su mejor solución y mejor formulación por pantalla |
 | Programa | 1 | códigos de salida de `ssa_basico`: 2 sin argumentos, 1 con una instancia inexistente y 0 con una ejecución correcta |
 
 ## 9. Mensajes de error frecuentes
